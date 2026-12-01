@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drug Stock &amp; Serial Dilution Simulator</title>
+  <style>
+    /* =====================================================================
+       1. DESIGN TOKENS & DYNAMIC THEME VARIABLES (ZERO EXTERNAL DEPENDENCIES)
+       ===================================================================== */
+    :root {
+      --primary: #0d9488;
+      --primary-hover: #0f766e;
+      --primary-soft: rgba(13, 148, 136, 0.10);
+      --primary-border: rgba(13, 148, 136, 0.35);
+      --primary-rgb: 13, 148, 136;
+      --accent-bg: #042f2e;
+      --accent-text: #ccfbf1;
+
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-sub: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-faint: #64748b;
+      --input-bg: #ffffff;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.16);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-sub: #1e293b;
+      --surface-hover: #1f2937;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-faint: #64748b;
+      --input-bg: #0f172a;
+      --primary-soft: rgba(var(--primary-rgb), 0.18);
+      --primary-border: rgba(var(--primary-rgb), 0.45);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.55);
+      --danger-bg: rgba(127, 29, 29, 0.35);
+      --danger-border: rgba(248, 113, 113, 0.45);
+      --danger-text: #fecaca;
+      --warn-bg: rgba(120, 53, 15, 0.35);
+      --warn-border: rgba(251, 191, 36, 0.45);
+      --warn-text: #fde68a;
+      --ok-bg: rgba(6, 78, 59, 0.4);
+      --ok-text: #6ee7b7;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =====================================================================
+       2. HEADER & THEME POPOVER
+       ===================================================================== */
+    .app-header {
+      background: var(--accent-bg);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .brand p {
+      margin: 1px 0 0;
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-header-ghost {
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-header-ghost:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover {
+      background: var(--surface-hover);
+    }
+
+    .theme-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      display: inline-block;
+    }
+
+    .theme-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 10px);
+      width: 276px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .popover-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .popover-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .swatch-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 2px solid var(--surface);
+      box-shadow: 0 0 0 1.5px var(--border-strong);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.12);
+    }
+
+    .swatch-btn.active {
+      box-shadow: 0 0 0 2.5px var(--text);
+    }
+
+    .color-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-picker-wrap input[type="color"] {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 2px;
+      background: var(--input-bg);
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       3. LAYOUT & CARDS
+       ===================================================================== */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 980px) {
+      .grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .pill-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-sub);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    /* =====================================================================
+       4. FORM CONTROLS, INPUT GROUPS & TABS
+       ===================================================================== */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 560px) {
+      .form-grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+      .form-grid-3 {
+        grid-template-columns: 1.2fr 0.9fr 0.9fr;
+      }
+      .form-grid-7-5 {
+        grid-template-columns: 7fr 5fr;
+      }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .input-group {
+      display: flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--input-bg);
+      overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-group:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .input-group input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .input-group select {
+      border: none;
+      border-left: 1px solid var(--border);
+      background: var(--surface-sub);
+      color: var(--text);
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      padding: 4px;
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      gap: 4px;
+    }
+
+    .segmented-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sub-panel {
+      background: var(--surface-sub);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .df-pill {
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .df-pill.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .df-custom {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 4px 8px;
+      background: var(--input-bg);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .df-custom input {
+      width: 46px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       5. DARK ACCENT READOUT BANNER & KPI CARDS
+       ===================================================================== */
+    .stock-banner {
+      background: var(--accent-bg);
+      color: #ffffff;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: auto;
+    }
+
+    .banner-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .banner-divider {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      padding-bottom: 12px;
+    }
+
+    .banner-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-text);
+      opacity: 0.9;
+    }
+
+    .banner-val-lg {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .banner-val-md {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .banner-sub {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    @media (min-width: 900px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .kpi-value.accent {
+      color: var(--primary);
+    }
+
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--text-faint);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .status-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .status-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .status-danger { background: var(--danger-bg); color: var(--danger-text); }
+
+    /* =====================================================================
+       6. DIAGNOSTIC ALERTS
+       ===================================================================== */
+    .alerts-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .alert {
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8rem;
+      border: 1px solid transparent;
+    }
+
+    .alert-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .alert-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .alert-body {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    /* =====================================================================
+       7. VISUAL TUBE RACK & WORKSHEET TABLE
+       ===================================================================== */
+    .tube-rack {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 18px 6px 12px;
+    }
+
+    .tube-slot {
+      display: flex;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .tube-card {
+      width: 92px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-sub);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tube-card:hover, .tube-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-soft);
+      transform: translateY(-2px);
+    }
+
+    .tube-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .tube-tag.veh {
+      color: var(--text-muted);
+    }
+
+    .tube-vessel {
+      width: 34px;
+      height: 62px;
+      border: 2px solid var(--border-strong);
+      border-radius: 4px 4px 18px 18px;
+      background: var(--surface);
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .tube-liquid {
+      width: 100%;
+      transition: height 0.3s ease, background-color 0.25s ease;
+    }
+
+    .tube-conc {
+      margin-top: 7px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tube-vol {
+      font-size: 0.64rem;
+      color: var(--text-muted);
+    }
+
+    .transfer-arrow {
+      width: 52px;
+      margin: 0 -6px 46px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .transfer-pill {
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      margin-bottom: 2px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th {
+      background: var(--surface-sub);
+      color: var(--text-muted);
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-hover);
+    }
+
+    tbody tr.active {
+      background: var(--primary-soft);
+    }
+
+    .num {
+      text-align: right;
+    }
+
+    .rem-ok {
+      color: var(--ok-text);
+      font-weight: 700;
+    }
+
+    .rem-bad {
+      color: var(--danger-text);
+      background: var(--danger-bg);
+      font-weight: 700;
+    }
+
+    .worksheet-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .unit-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-sub);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .unit-chip select {
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.78rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: var(--accent-bg);
+      color: #ffffff;
+      border: 1px solid var(--primary);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      animation: fadeUp 0.2s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.74rem;
+      color: var(--text-faint);
+      padding: 8px 20px 28px;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .card { box-shadow: none !important; border-color: #cbd5e1 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-wrap" class="toast-wrap no-print"></div>
+
+  <!-- ===================================================================
+       HEADER & THEME CUSTOMIZER
+       =================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 3h6" /><path d="M10 3v6.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V3" /><path d="M8.5 14h7" />
+          </svg>
+        </div>
+        <div>
+          <h1>Drug Stock &amp; Serial Dilution Simulator</h1>
+          <p>Exact SI Molarity, Mass-to-Weigh &amp; 96-Well Pipetting Worksheet</p>
+        </div>
+      </div>
+
+      <div class="header-actions no-print">
+        <button id="btn-theme" type="button" class="btn btn-header-ghost" aria-expanded="false">
+          <span class="theme-dot"></span>
+          <span>Theme &amp; Color</span>
+        </button>
+
+        <div id="theme-popover" class="theme-popover hidden">
+          <div class="popover-row">
+            <span class="popover-title">Appearance</span>
+            <button id="btn-mode" type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.74rem;">
+              <span id="mode-text">Dark Mode</span>
+            </button>
+          </div>
+          <div style="margin-top:14px;">
+            <span class="popover-title">Color Presets</span>
+            <div id="preset-grid" class="preset-grid"></div>
+          </div>
+          <div class="popover-row" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+            <label for="custom-color" style="font-size:0.76rem; font-weight:600; color:var(--text-muted);">Custom Color</label>
+            <div class="color-picker-wrap">
+              <span id="custom-hex" class="tabular" style="font-size:0.74rem; font-family:monospace; color:var(--text-muted);">#0D9488</span>
+              <input id="custom-color" type="color" value="#0d9488" />
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-reset" type="button" class="btn btn-header-ghost">Reset</button>
+        <button id="btn-print-top" type="button" class="btn btn-primary">Print Protocol</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===================================================================
+         TOP 2-COLUMN CONFIGURATION GRID
+         =================================================================== -->
+    <div class="grid-2">
+      <!-- SECTION 1: Drug Selection & Stock Preparation -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="step-badge">1</span>
+            <h2 class="card-title">Drug Selection &amp; Stock Preparation</h2>
+          </div>
+          <span id="mw-badge" class="pill-badge tabular">MW: 579.98 g/mol</span>
+        </div>
+
+        <div class="form-grid form-grid-7-5">
+          <div class="field">
+            <label for="drug-select">Drug Preset</label>
+            <select id="drug-select" class="select"></select>
+          </div>
+          <div class="field">
+            <label for="mw-input">Molecular Weight (g/mol)</label>
+            <input id="mw-input" type="number" step="0.01" min="0.01" value="579.98" class="input tabular" />
+          </div>
+        </div>
+
+        <div id="solvent-row" class="form-grid">
+          <div class="field">
+            <label for="solvent-select">Stock Solvent</label>
+            <select id="solvent-select" class="select">
+              <option value="Water">Water (Sterile)</option>
+              <option value="DMSO">DMSO</option>
+              <option value="PBS">PBS</option>
+              <option value="Saline">Saline (0.9% NaCl)</option>
+              <option value="Ethanol">Ethanol</option>
+              <option value="Media">Culture Media</option>
+            </select>
+          </div>
+          <div id="density-field" class="field hidden">
+            <label for="density-input">Density (g/mL) — for % v/v &amp; % w/w</label>
+            <input id="density-input" type="number" step="0.01" min="0.01" value="1.0" class="input tabular" />
+          </div>
+        </div>
+
+        <!-- Main Stock Mode Tabs -->
+        <div class="segmented">
+          <button id="tab-powder" type="button" class="seg-btn active">Prepare from Powder</button>
+          <button id="tab-existing" type="button" class="seg-btn">Use Existing Stock</button>
+        </div>
+
+        <!-- TAB A: Prepare from Powder -->
+        <div id="panel-powder" class="sub-panel">
+          <div class="segmented">
+            <button id="sub-mass2conc" type="button" class="seg-btn active">Weighed Mass &rarr; Conc.</button>
+            <button id="sub-conc2mass" type="button" class="seg-btn">Target Conc. &rarr; Mass to Weigh</button>
+          </div>
+
+          <!-- Weighed Mass -> Conc -->
+          <div id="wrap-mass2conc" class="form-grid form-grid-2">
+            <div class="field">
+              <label for="powder-mass">Weighed Mass</label>
+              <div class="input-group">
+                <input id="powder-mass" type="number" step="any" min="0" value="5" class="tabular" />
+                <select id="powder-mass-unit">
+                  <option value="g">g</option>
+                  <option value="mg" selected>mg</option>
+                  <option value="µg">µg</option>
+                  <option value="ng">ng</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="powder-vol">Solvent Volume</label>
+              <div class="input-group">
+                <input id="powder-vol" type="number" step="any" min="0.000001" value="1" class="tabular" />
+                <select id="powder-vol-unit" class="vol-unit-full" data-default="mL"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Target Conc -> Mass to Weigh -->
+          <div id="wrap-conc2mass" class="form-grid form-grid-2 hidden">
+            <div class="field">
+              <label for="target-conc">Target Stock Concentration</label>
+              <div class="input-group">
+                <input id="target-conc" type="number" step="any" min="0" value="10" class="tabular" />
+                <select id="target-conc-unit" class="conc-unit-full" data-default="mM"></select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="target-vol">Solvent Volume</label>
+              <div class="input-group">
+                <input id="target-vol" type="number" step="any" min="0.000001" value="1" class="tabular" />
+                <select id="target-vol-unit" class="vol-unit-full" data-default="mL"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB B: Use Existing Stock -->
+        <div id="panel-existing" class="sub-panel hidden">
+          <div class="field">
+            <label for="existing-conc">Existing Stock Concentration</label>
+            <div class="input-group">
+              <input id="existing-conc" type="number" step="any" min="0" value="10" class="tabular" />
+              <select id="existing-conc-unit" class="conc-unit-full" data-default="mM"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Dark-Accent Summary Banner -->
+        <div class="stock-banner">
+          <div id="mass-weigh-row" class="banner-row banner-divider hidden">
+            <div>
+              <div class="banner-label">Exact Mass to Weigh</div>
+              <div id="out-mass-primary" class="banner-val-lg tabular">5.80 mg</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="banner-label">Equivalent</div>
+              <div id="out-mass-secondary" class="banner-sub tabular">5.800 mg &bull; 0.00580 g</div>
+            </div>
+          </div>
+          <div class="banner-row">
+            <div>
+              <div class="banner-label">Calculated Stock Molarity</div>
+              <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
+                <span id="out-stock-molar" class="banner-val-lg tabular">8.62 mM</span>
+                <span id="out-stock-uM" class="banner-sub tabular">(8,621 µM)</span>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div class="banner-label">Mass Conc.</div>
+              <div id="out-stock-massconc" class="banner-val-md tabular">5.00 mg/mL</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: Assay & Serial Dilution Setup -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="step-badge">2</span>
+            <h2 class="card-title">Assay &amp; Serial Dilution Setup</h2>
+          </div>
+          <span class="pill-badge">96-Well Format</span>
+        </div>
+
+        <div class="form-grid form-grid-7-5">
+          <div class="field">
+            <label for="top-conc">Top Concentration in Well</label>
+            <div class="input-group">
+              <input id="top-conc" type="number" step="any" min="0" value="100" class="tabular" />
+              <select id="top-conc-unit" class="conc-unit-full" data-default="µM"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Working Stock Multiplier</label>
+            <div class="segmented segmented-3">
+              <button type="button" data-mult="1" class="seg-btn mult-btn active">1&times;</button>
+              <button type="button" data-mult="2" class="seg-btn mult-btn">2&times;</button>
+              <button type="button" data-mult="10" class="seg-btn mult-btn">10&times;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-7-5">
+          <div class="field">
+            <label>Dilution Factor (1 : D)</label>
+            <div class="pill-row">
+              <button type="button" data-df="2" class="df-pill">1:2</button>
+              <button type="button" data-df="3" class="df-pill active">1:3</button>
+              <button type="button" data-df="5" class="df-pill">1:5</button>
+              <button type="button" data-df="10" class="df-pill">1:10</button>
+              <span class="df-custom">
+                <span>1:</span>
+                <input id="df-input" type="number" step="0.5" min="1.1" max="1000" value="3" class="tabular" />
+              </span>
+            </div>
+          </div>
+          <div class="field">
+            <label style="display:flex; justify-content:space-between;">
+              <span>Dilution Steps</span>
+              <strong id="steps-val" class="tabular" style="color:var(--primary);">10 tubes</strong>
+            </label>
+            <input id="steps-slider" type="range" min="2" max="12" value="10" />
+          </div>
+        </div>
+
+        <!-- Volume Mode Toggle -->
+        <div class="field">
+          <label>Tube Volume Mode</label>
+          <div class="segmented">
+            <button id="vmode-auto" type="button" class="seg-btn active">Auto (from Plate)</button>
+            <button id="vmode-manual" type="button" class="seg-btn">Manual Total Vol</button>
+          </div>
+        </div>
+
+        <!-- Plate Dispense Parameters (Always visible so Manual Mode also checks Dispense & Remaining) -->
+        <div class="form-grid form-grid-3">
+          <div class="field">
+            <label for="vol-well">Vol / Well</label>
+            <div class="input-group">
+              <input id="vol-well" type="number" step="any" min="0.001" value="100" class="tabular" />
+              <select id="vol-well-unit">
+                <option value="mL">mL</option>
+                <option value="µL" selected>µL</option>
+                <option value="nL">nL</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="replicates">Replicates</label>
+            <input id="replicates" type="number" step="1" min="1" max="96" value="3" class="input tabular" />
+          </div>
+          <div id="dead-vol-field" class="field">
+            <label for="dead-pct">Dead Vol (%)</label>
+            <input id="dead-pct" type="number" step="5" min="0" max="200" value="15" class="input tabular" />
+          </div>
+        </div>
+
+        <!-- Manual Total Volume Sub-Panel -->
+        <div id="manual-vol-panel" class="sub-panel hidden">
+          <div class="field">
+            <label for="manual-total">Manual Total Volume per Tube</label>
+            <div class="input-group">
+              <input id="manual-total" type="number" step="any" min="0.000001" value="1" class="tabular" />
+              <select id="manual-total-unit" class="vol-unit-full" data-default="mL"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Override Transfer Volume -->
+        <div class="sub-panel" style="flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+          <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; font-size:0.78rem; font-weight:600; color:var(--text);">
+            <input id="override-check" type="checkbox" style="width:16px; height:16px; accent-color:var(--primary);" />
+            <span>Override Transfer Volume (µL)</span>
+          </label>
+          <div id="override-wrap" class="hidden" style="display:flex; align-items:center; gap:6px;">
+            <input id="override-val" type="number" step="any" min="0.1" value="200" class="input tabular" style="width:92px; padding:6px 9px;" />
+            <span style="font-size:0.75rem; color:var(--text-muted);">µL / step</span>
+          </div>
+          <span id="auto-transfer-hint" class="tabular" style="font-size:0.75rem; color:var(--text-muted);">
+            Transfer: <strong id="out-transfer-hint" style="color:var(--primary);">175 µL</strong>
+          </span>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         DIAGNOSTICS & SAFETY ALERTS
+         =================================================================== -->
+    <div id="alerts-area" class="alerts-stack"></div>
+
+    <!-- ===================================================================
+         SUMMARY KPI CARDS
+         =================================================================== -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Media Needed</div>
+        <div id="kpi-media" class="kpi-value tabular">4.12 mL</div>
+        <div id="kpi-media-sub" class="kpi-sub">Includes vehicle control</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Primary Stock Needed</div>
+        <div id="kpi-stock" class="kpi-value accent tabular">6.09 µL</div>
+        <div id="kpi-stock-sub" class="kpi-sub">Direct from stock</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Lowest Well Conc.</div>
+        <div id="kpi-lowest" class="kpi-value tabular">5.08 nM</div>
+        <div id="kpi-lowest-sub" class="kpi-sub">1:3 &times; 10 steps</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Top-Well Solvent %</span>
+          <span id="kpi-solv-badge" class="status-pill status-ok">SAFE</span>
+        </div>
+        <div id="kpi-solv" class="kpi-value tabular">0.00%</div>
+        <div id="kpi-solv-sub" class="kpi-sub">Water in top well</div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 3: VISUAL TUBE RACK & PIPETTING WORKSHEET
+         =================================================================== -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="step-badge">3</span>
+          <h2 class="card-title">Visual Tube Rack &amp; Pipetting Worksheet</h2>
+        </div>
+        <span style="font-size:0.74rem; color:var(--text-muted);">Hover or click any tube to highlight its row</span>
+      </div>
+
+      <div id="tube-rack" class="tube-rack"></div>
+
+      <div class="worksheet-toolbar no-print">
+        <div id="worksheet-sub" style="font-size:0.78rem; color:var(--text-muted);">
+          Dispense = 100 µL &times; 3 replicates = 300 µL / tube
+        </div>
+        <div class="toolbar-actions">
+          <div class="unit-chip">
+            <span>Display Unit:</span>
+            <select id="table-unit">
+              <option value="Auto" selected>Auto</option>
+              <option value="mL">mL</option>
+              <option value="µL">µL</option>
+              <option value="nL">nL</option>
+            </select>
+          </div>
+          <button id="btn-copy" type="button" class="btn btn-primary">Copy for Excel</button>
+          <button id="btn-csv" type="button" class="btn btn-outline">Download CSV</button>
+          <button id="btn-print" type="button" class="btn btn-outline">Print Protocol</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tube</th>
+              <th>Final Well Conc.</th>
+              <th>Working Conc.</th>
+              <th class="num">Media / Diluent Vol</th>
+              <th>Stock / Transfer Vol</th>
+              <th class="num">Total Vol</th>
+              <th class="num">Dispense Vol (Reps)</th>
+              <th class="num">Remaining Vol</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="tabular"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer no-print">
+    All calculations run internally in base SI units (mol/L, g, L). Verify solvent compatibility and light sensitivity before dispensing.
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. CONSTANTS, SI FACTORS & PRESETS
+      // =====================================================================
+      const VOL_TO_L = { L: 1, dL: 1e-1, mL: 1e-3, 'µL': 1e-6, nL: 1e-9, pL: 1e-12 };
+      const MASS_TO_G = { g: 1, mg: 1e-3, 'µg': 1e-6, ng: 1e-9 };
+      const MOLAR_TO_M = { M: 1, mM: 1e-3, 'µM': 1e-6, nM: 1e-9, pM: 1e-12 };
+      const MASSCONC_TO_GL = { 'g/L': 1, 'mg/mL': 1, 'µg/mL': 1e-3, 'ng/mL': 1e-6, 'pg/mL': 1e-9 };
+
+      const DRUG_PRESETS = [
+        { id: 'dox', name: 'Doxorubicin HCl', mw: 579.98, solvent: 'Water', top: 100, topUnit: 'µM', platinum: false },
+        { id: '5fu', name: '5-Fluorouracil', mw: 130.08, solvent: 'DMSO', top: 3000, topUnit: 'µM', platinum: false },
+        { id: 'carbo', name: 'Carboplatin', mw: 371.25, solvent: 'Water', top: 3000, topUnit: 'µM', platinum: true },
+        { id: 'cis', name: 'Cisplatin', mw: 300.05, solvent: 'Saline', top: 1000, topUnit: 'µM', platinum: true },
+        { id: 'pacli', name: 'Paclitaxel', mw: 853.91, solvent: 'DMSO', top: 10, topUnit: 'µM', platinum: false },
+        { id: 'doce', name: 'Docetaxel', mw: 807.88, solvent: 'DMSO', top: 10, topUnit: 'µM', platinum: false },
+        { id: 'gem', name: 'Gemcitabine HCl', mw: 299.66, solvent: 'Water', top: 100, topUnit: 'µM', platinum: false },
+        { id: 'oxali', name: 'Oxaliplatin', mw: 397.29, solvent: 'Water', top: 1000, topUnit: 'µM', platinum: true },
+        { id: 'mtx', name: 'Methotrexate', mw: 454.44, solvent: 'DMSO', top: 100, topUnit: 'µM', platinum: false },
+        { id: 'etop', name: 'Etoposide', mw: 588.56, solvent: 'DMSO', top: 100, topUnit: 'µM', platinum: false },
+        { id: 'custom', name: 'Custom Drug', mw: 400.00, solvent: 'DMSO', top: 100, topUnit: 'µM', platinum: false }
+      ];
+
+      const THEME_PRESETS = [
+        { name: 'Clinical Teal', hex: '#0d9488' },
+        { name: 'Cobalt Lab', hex: '#2563eb' },
+        { name: 'Bio Emerald', hex: '#059669' },
+        { name: 'Violet Assay', hex: '#7c3aed' },
+        { name: 'Crimson', hex: '#e11d48' },
+        { name: 'Amber', hex: '#d97706' },
+        { name: 'Slate', hex: '#475569' }
+      ];
+
+      const CONC_OPTIONS_HTML =
+        '<optgroup label="Molarity">' +
+          '<option value="M">M</option><option value="mM">mM</option><option value="µM">µM</option><option value="nM">nM</option><option value="pM">pM</option>' +
+        '</optgroup>' +
+        '<optgroup label="Mass / Volume">' +
+          '<option value="g/L">g/L</option><option value="mg/mL">mg/mL</option><option value="µg/mL">µg/mL</option><option value="ng/mL">ng/mL</option><option value="pg/mL">pg/mL</option>' +
+        '</optgroup>' +
+        '<optgroup label="Percentage">' +
+          '<option value="% w/v">% w/v</option><option value="% v/v">% v/v</option><option value="% w/w">% w/w</option>' +
+        '</optgroup>';
+
+      const VOL_OPTIONS_HTML =
+        '<option value="L">L</option><option value="dL">dL</option><option value="mL">mL</option>' +
+        '<option value="µL">µL</option><option value="nL">nL</option><option value="pL">pL</option>';
+
+      // =====================================================================
+      // 2. SAFE STORAGE & THEME ENGINE
+      // =====================================================================
+      function safeGet(key, fallback) {
+        try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
+      }
+      function safeSet(key, val) {
+        try { localStorage.setItem(key, val); } catch (e) {}
+      }
+
+      function hexToRgb(hex) {
+        const c = hex.replace('#', '');
+        const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
+
+      function shadeHex(hex, pct) {
+        const { r, g, b } = hexToRgb(hex);
+        const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+        const toH = v => clamp(v).toString(16).padStart(2, '0');
+        if (pct < 0) {
+          const f = 1 + pct;
+          return '#' + toH(r * f) + toH(g * f) + toH(b * f);
+        }
+        return '#' + toH(r + (255 - r) * pct) + toH(g + (255 - g) * pct) + toH(b + (255 - b) * pct);
+      }
+
+      let currentColor = safeGet('sim_primary_color', '#0d9488');
+      let currentMode = safeGet('sim_theme_mode', 'light');
+
+      function applyTheme(hex, mode) {
+        currentColor = hex;
+        currentMode = mode;
+        const root = document.documentElement;
+        const { r, g, b } = hexToRgb(hex);
+        root.style.setProperty('--primary', hex);
+        root.style.setProperty('--primary-hover', shadeHex(hex, -0.15));
+        root.style.setProperty('--primary-rgb', r + ', ' + g + ', ' + b);
+        root.style.setProperty('--primary-soft', mode === 'dark' ? 'rgba(' + r + ',' + g + ',' + b + ',0.20)' : 'rgba(' + r + ',' + g + ',' + b + ',0.10)');
+        root.style.setProperty('--primary-border', mode === 'dark' ? 'rgba(' + r + ',' + g + ',' + b + ',0.45)' : 'rgba(' + r + ',' + g + ',' + b + ',0.35)');
+        root.style.setProperty('--accent-bg', shadeHex(hex, -0.68));
+        root.setAttribute('data-theme', mode);
+
+        const picker = document.getElementById('custom-color');
+        const hexLbl = document.getElementById('custom-hex');
+        const modeTxt = document.getElementById('mode-text');
+        if (picker) picker.value = hex;
+        if (hexLbl) hexLbl.textContent = hex.toUpperCase();
+        if (modeTxt) modeTxt.textContent = mode === 'dark' ? 'Light Mode' : 'Dark Mode';
+
+        document.querySelectorAll('.swatch-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.hex.toLowerCase() === hex.toLowerCase());
+        });
+
+        safeSet('sim_primary_color', hex);
+        safeSet('sim_theme_mode', mode);
+      }
+
+      // =====================================================================
+      // 3. STATE & DOM REFERENCES
+      // =====================================================================
+      const state = {
+        drugId: 'dox',
+        mw: 579.98,
+        solvent: 'Water',
+        density: 1.0,
+        stockMode: 'powder',
+        powderSub: 'mass2conc',
+        powderMass: 5,
+        powderMassUnit: 'mg',
+        powderVol: 1,
+        powderVolUnit: 'mL',
+        targetConc: 10,
+        targetConcUnit: 'mM',
+        targetVol: 1,
+        targetVolUnit: 'mL',
+        existingConc: 10,
+        existingConcUnit: 'mM',
+        topConc: 100,
+        topConcUnit: 'µM',
+        mult: 1,
+        df: 3,
+        steps: 10,
+        volMode: 'auto',
+        volWell: 100,
+        volWellUnit: 'µL',
+        reps: 3,
+        deadPct: 15,
+        manualTotal: 1,
+        manualTotalUnit: 'mL',
+        overrideCheck: false,
+        overrideVal: 200,
+        useInt: false,
+        tableUnit: 'Auto',
+        activeTube: null
+      };
+
+      const $ = id => document.getElementById(id);
+      let lastData = null;
+
+      // =====================================================================
+      // 4. SI CONVERSION & FORMATTING
+      // =====================================================================
+      function concToSI(val, unit, mw, density) {
+        const v = Math.max(0, parseFloat(val) || 0);
+        const m = Math.max(0.0001, parseFloat(mw) || 1);
+        const rho = Math.max(0.01, parseFloat(density) || 1);
+        if (MOLAR_TO_M[unit] !== undefined) {
+          const molar_M = v * MOLAR_TO_M[unit];
+          return { molar_M, mass_gL: molar_M * m };
+        }
+        if (MASSCONC_TO_GL[unit] !== undefined) {
+          const mass_gL = v * MASSCONC_TO_GL[unit];
+          return { molar_M: mass_gL / m, mass_gL };
+        }
+        if (unit === '% w/v') {
+          const mass_gL = v * 10;
+          return { molar_M: mass_gL / m, mass_gL };
+        }
+        if (unit === '% v/v' || unit === '% w/w') {
+          const mass_gL = v * 10 * rho;
+          return { molar_M: mass_gL / m, mass_gL };
+        }
+        return { molar_M: 0, mass_gL: 0 };
+      }
+
+      function sig(num, d = 3) {
+        if (!isFinite(num) || num === 0) return '0';
+        const a = Math.abs(num);
+        if (a >= 1000) return Math.round(num).toLocaleString();
+        if (a >= 100) return num.toFixed(1);
+        if (a >= 10) return num.toFixed(2);
+        return Number(num.toPrecision(d)).toString();
+      }
+
+      function fmtMolar(M) {
+        if (!isFinite(M) || M <= 0) return '0 µM';
+        if (M >= 1) return sig(M) + ' M';
+        if (M >= 1e-3) return sig(M * 1e3) + ' mM';
+        if (M >= 1e-6) return sig(M * 1e6) + ' µM';
+        if (M >= 1e-9) return sig(M * 1e9) + ' nM';
+        return sig(M * 1e12) + ' pM';
+      }
+
+      function fmtMassConc(gL) {
+        if (!isFinite(gL) || gL <= 0) return '0 mg/mL';
+        if (gL >= 1) return sig(gL) + ' mg/mL';
+        if (gL >= 1e-3) return sig(gL * 1e3) + ' µg/mL';
+        if (gL >= 1e-6) return sig(gL * 1e6) + ' ng/mL';
+        return sig(gL * 1e9) + ' pg/mL';
+      }
+
+      function fmtMass(g) {
+        if (!isFinite(g) || g <= 0) return '0 mg';
+        if (g >= 1) return sig(g, 4) + ' g';
+        if (g >= 1e-3) return sig(g * 1e3, 4) + ' mg';
+        if (g >= 1e-6) return sig(g * 1e6, 4) + ' µg';
+        return sig(g * 1e9, 4) + ' ng';
+      }
+
+      function fmtVol(L, forced = 'Auto') {
+        if (!isFinite(L)) return '—';
+        if (Math.abs(L) < 1e-18) return forced === 'Auto' ? '0 µL' : '0 ' + forced;
+        const sign = L < 0 ? '-' : '';
+        const a = Math.abs(L);
+        if (forced !== 'Auto' && VOL_TO_L[forced]) {
+          return sign + sig(a / VOL_TO_L[forced], 4) + ' ' + forced;
+        }
+        if (a >= 1) return sign + sig(a) + ' L';
+        if (a >= 1e-3) return sign + sig(a * 1e3) + ' mL';
+        if (a >= 1e-6) return sign + sig(a * 1e6) + ' µL';
+        if (a >= 1e-9) return sign + sig(a * 1e9) + ' nL';
+        return sign + sig(a * 1e12) + ' pL';
+      }
+
+      function showToast(msg) {
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        $('toast-wrap').appendChild(el);
+        setTimeout(() => el.remove(), 2500);
+      }
+
+      // =====================================================================
+      // 5. CORE SI CALCULATION ENGINE
+      // =====================================================================
+      function compute() {
+        const mw = Math.max(0.01, parseFloat(state.mw) || 1);
+        const rho = Math.max(0.01, parseFloat(state.density) || 1);
+        const D = Math.max(1.1, parseFloat(state.df) || 3);
+        const N = Math.max(2, Math.min(12, parseInt(state.steps, 10) || 10));
+        const reps = Math.max(1, parseInt(state.reps, 10) || 3);
+        const deadPct = Math.max(0, parseFloat(state.deadPct) || 0);
+        const mult = state.mult || 1;
+
+        // 1. Stock concentration in SI
+        let stockM = 0, stockGL = 0, massToWeigh_g = null;
+        if (state.stockMode === 'powder') {
+          if (state.powderSub === 'mass2conc') {
+            const m_g = (parseFloat(state.powderMass) || 0) * (MASS_TO_G[state.powderMassUnit] || 1e-3);
+            const v_L = Math.max(1e-15, (parseFloat(state.powderVol) || 1) * (VOL_TO_L[state.powderVolUnit] || 1e-3));
+            stockGL = m_g / v_L;
+            stockM = stockGL / mw;
+          } else {
+            const c = concToSI(state.targetConc, state.targetConcUnit, mw, rho);
+            stockM = c.molar_M;
+            stockGL = c.mass_gL;
+            const v_L = Math.max(1e-15, (parseFloat(state.targetVol) || 1) * (VOL_TO_L[state.targetVolUnit] || 1e-3));
+            massToWeigh_g = stockGL * v_L;
+          }
+        } else {
+          const c = concToSI(state.existingConc, state.existingConcUnit, mw, rho);
+          stockM = c.molar_M;
+          stockGL = c.mass_gL;
+        }
+
+        // 2. Top well & working conc
+        const topWellM = concToSI(state.topConc, state.topConcUnit, mw, rho).molar_M;
+        const workTopM = topWellM * mult;
+
+        // 3. Dispense vol
+        const volWell_L = Math.max(1e-15, (parseFloat(state.volWell) || 100) * (VOL_TO_L[state.volWellUnit] || 1e-6));
+        const dispense_L = volWell_L * reps;
+
+        // 4. Tube volumes (Auto vs Manual)
+        let totalVol_L = 0, transfer_L = 0, diluent_L = 0;
+        let manualShort = false;
+        const minManual_L = (dispense_L * D) / (D - 1);
+
+        if (state.volMode === 'auto') {
+          const needAvail_L = dispense_L * (1 + deadPct / 100);
+          const rawT_L = needAvail_L / (D - 1);
+          const autoT_L = (rawT_L >= 1e-6 && rawT_L < 1e-2) ? (Math.ceil((rawT_L * 1e6) / 5) * 5) * 1e-6 : rawT_L;
+          transfer_L = state.overrideCheck ? Math.max(1e-9, (parseFloat(state.overrideVal) || 200) * 1e-6) : autoT_L;
+          diluent_L = transfer_L * (D - 1);
+          totalVol_L = transfer_L * D;
+        } else {
+          totalVol_L = Math.max(1e-15, (parseFloat(state.manualTotal) || 1) * (VOL_TO_L[state.manualTotalUnit] || 1e-3));
+          transfer_L = state.overrideCheck ? Math.min(totalVol_L * 0.99, Math.max(1e-9, (parseFloat(state.overrideVal) || 200) * 1e-6)) : totalVol_L / D;
+          diluent_L = totalVol_L - transfer_L;
+          if (totalVol_L - transfer_L + 1e-15 < dispense_L) manualShort = true;
+        }
+
+        // 5. Tube 1 stock volume & intermediate helper
+        const directStock_L = stockM > 0 ? (workTopM / stockM) * totalVol_L : Infinity;
+        const stockTooLow = !isFinite(directStock_L) || directStock_L > totalVol_L;
+        const stockSmall = !stockTooLow && directStock_L > 0 && directStock_L < 1e-6;
+
+        let intFactor = 10;
+        if (stockSmall) {
+          while (directStock_L * intFactor < 2e-6 && intFactor < 100000) intFactor *= 10;
+        }
+        const useInt = state.useInt && stockSmall;
+        let intStock_L = 0, intMedia_L = 0, intTotal_L = 0, intM = stockM / intFactor;
+        let t1Source_L = directStock_L;
+
+        if (useInt) {
+          t1Source_L = directStock_L * intFactor;
+          intTotal_L = Math.max(20e-6, t1Source_L * 1.25);
+          intStock_L = Math.max(2e-6, intTotal_L / intFactor);
+          intTotal_L = intStock_L * intFactor;
+          intMedia_L = intTotal_L - intStock_L;
+        }
+
+        const media1_L = totalVol_L - t1Source_L;
+
+        // 6. Rows
+        const rows = [];
+        let totalMedia_L = useInt ? intMedia_L : 0;
+
+        for (let i = 1; i <= N; i++) {
+          const wellM = topWellM / Math.pow(D, i - 1);
+          const workM = workTopM / Math.pow(D, i - 1);
+          const isFirst = i === 1;
+          const isLast = i === N;
+          const media_L = isFirst ? media1_L : diluent_L;
+          const src_L = isFirst ? t1Source_L : transfer_L;
+          const out_L = isLast ? 0 : transfer_L;
+          const rem_L = totalVol_L - out_L - dispense_L;
+          totalMedia_L += Math.max(0, media_L);
+
+          rows.push({
+            id: 't-' + i,
+            label: isFirst ? 'Tube 1 (Top)' : (isLast ? 'Tube ' + i + ' (Lowest)' : 'Tube ' + i),
+            short: 'T' + i,
+            veh: false,
+            wellM,
+            wellGL: wellM * mw,
+            workM,
+            media_L,
+            srcLabel: isFirst ? (useInt ? 'Int. (1:' + intFactor + ')' : 'Stock') : 'From T' + (i - 1),
+            src_L,
+            total_L: totalVol_L,
+            out_L,
+            dispense_L,
+            rem_L
+          });
+        }
+
+        // Vehicle control
+        const topSolFrac = isFinite(directStock_L) ? directStock_L / totalVol_L : 0;
+        const topWellSolPct = (topSolFrac / mult) * 100;
+        const vehTotal_L = state.volMode === 'manual' ? totalVol_L : dispense_L * (1 + deadPct / 100);
+        const vehSol_L = Math.min(vehTotal_L, vehTotal_L * topSolFrac);
+        const vehMedia_L = vehTotal_L - vehSol_L;
+        totalMedia_L += Math.max(0, vehMedia_L);
+
+        rows.push({
+          id: 't-veh',
+          label: 'Vehicle (0 µM)',
+          short: 'Veh',
+          veh: true,
+          wellM: 0,
+          wellGL: 0,
+          workM: 0,
+          media_L: vehMedia_L,
+          srcLabel: state.solvent,
+          src_L: vehSol_L,
+          total_L: vehTotal_L,
+          out_L: 0,
+          dispense_L,
+          rem_L: vehTotal_L - dispense_L
+        });
+
+        return {
+          mw, D, N, reps, mult, volWell_L, dispense_L, totalVol_L, transfer_L,
+          stockM, stockGL, massToWeigh_g, topWellM, lowestM: topWellM / Math.pow(D, N - 1),
+          directStock_L, stockTooLow, stockSmall, manualShort, minManual_L,
+          useInt, intFactor, intStock_L, intMedia_L, intTotal_L, intM,
+          topWellSolPct, totalMedia_L, primaryStock_L: useInt ? intStock_L : directStock_L,
+          rows
+        };
+      }
+
+      // =====================================================================
+      // 6. RENDERING
+      // =====================================================================
+      function needsDensity() {
+        const u = [state.topConcUnit];
+        if (state.stockMode === 'powder' && state.powderSub === 'conc2mass') u.push(state.targetConcUnit);
+        if (state.stockMode === 'existing') u.push(state.existingConcUnit);
+        return u.includes('% v/v') || u.includes('% w/w');
+      }
+
+      function render() {
+        const d = compute();
+        lastData = d;
+
+        // Density toggle
+        const showRho = needsDensity();
+        $('density-field').classList.toggle('hidden', !showRho);
+        $('solvent-row').className = showRho ? 'form-grid form-grid-2' : 'form-grid';
+
+        // Badges & Stock Banner
+        $('mw-badge').textContent = 'MW: ' + d.mw.toFixed(2) + ' g/mol';
+        const showMass = state.stockMode === 'powder' && state.powderSub === 'conc2mass' && d.massToWeigh_g !== null;
+        $('mass-weigh-row').classList.toggle('hidden', !showMass);
+        if (showMass) {
+          $('out-mass-primary').textContent = fmtMass(d.massToWeigh_g);
+          $('out-mass-secondary').textContent = sig(d.massToWeigh_g * 1e3, 4) + ' mg • ' + sig(d.massToWeigh_g, 4) + ' g';
+        }
+        $('out-stock-molar').textContent = fmtMolar(d.stockM);
+        $('out-stock-uM').textContent = '(' + sig(d.stockM * 1e6, 4) + ' µM)';
+        $('out-stock-massconc').textContent = fmtMassConc(d.stockGL);
+
+        // Assay hints
+        $('steps-val').textContent = d.N + ' tubes';
+        $('out-transfer-hint').textContent = fmtVol(d.transfer_L);
+        $('worksheet-sub').textContent = 'Dispense = ' + fmtVol(d.volWell_L) + ' × ' + d.reps + ' replicates = ' + fmtVol(d.dispense_L) + ' / tube';
+
+        // KPIs
+        $('kpi-media').textContent = fmtVol(d.totalMedia_L);
+        $('kpi-media-sub').textContent = fmtVol(d.totalMedia_L, 'µL') + ' total (incl. vehicle)';
+        $('kpi-stock').textContent = isFinite(d.primaryStock_L) ? fmtVol(d.primaryStock_L) : '—';
+        $('kpi-stock-sub').textContent = d.useInt ? 'For 1:' + d.intFactor + ' intermediate' : 'Direct from primary stock';
+        $('kpi-lowest').textContent = fmtMolar(d.lowestM);
+        $('kpi-lowest-sub').textContent = '1:' + d.D + ' × ' + d.N + ' steps';
+        $('kpi-solv').textContent = isFinite(d.topWellSolPct) ? d.topWellSolPct.toFixed(2) + '%' : '—';
+        $('kpi-solv-sub').textContent = state.solvent + ' in top well';
+
+        const sb = $('kpi-solv-badge');
+        if (state.solvent === 'DMSO') {
+          if (d.topWellSolPct > 1.0) { sb.textContent = 'TOXIC (>1%)'; sb.className = 'status-pill status-danger'; }
+          else if (d.topWellSolPct > 0.5) { sb.textContent = 'HIGH (>0.5%)'; sb.className = 'status-pill status-warn'; }
+          else { sb.textContent = 'SAFE (≤0.5%)'; sb.className = 'status-pill status-ok'; }
+        } else {
+          sb.textContent = state.solvent === 'Ethanol' && d.topWellSolPct > 1 ? 'HIGH (>1%)' : 'OK';
+          sb.className = state.solvent === 'Ethanol' && d.topWellSolPct > 1 ? 'status-pill status-warn' : 'status-pill status-ok';
+        }
+
+        renderAlerts(d);
+        renderRack(d);
+        renderTable(d);
+      }
+
+      function renderAlerts(d) {
+        let html = '';
+        const preset = DRUG_PRESETS.find(p => p.id === state.drugId);
+
+        if (preset && preset.platinum && state.solvent === 'DMSO') {
+          html += '<div class="alert alert-danger"><div class="alert-body"><strong>Platinum + DMSO Warning:</strong> DMSO inactivates ' + preset.name + ' via ligand displacement. Switch solvent to <strong>Water</strong> or <strong>Saline</strong>.</div></div>';
+        }
+        if (d.stockTooLow) {
+          html += '<div class="alert alert-danger"><div class="alert-body"><strong>Stock Concentration Too Low:</strong> Your stock (' + fmtMolar(d.stockM) + ') is lower than the required Tube 1 working concentration (' + fmtMolar(d.topWellM * d.mult) + ').</div></div>';
+        }
+        if (d.manualShort) {
+          html += '<div class="alert alert-warn"><div class="alert-body"><strong>Insufficient Manual Volume:</strong> After transferring ' + fmtVol(d.transfer_L) + ', Tubes 1–' + (d.N - 1) + ' have less than the ' + fmtVol(d.dispense_L) + ' needed for replicates. Increase Manual Total Vol to at least <strong>' + fmtVol(d.minManual_L) + '</strong>.</div></div>';
+        }
+        if (!d.stockTooLow && state.solvent === 'DMSO' && d.topWellSolPct > 0.5) {
+          html += '<div class="alert alert-warn"><div class="alert-body"><strong>High DMSO in Top Well (' + d.topWellSolPct.toFixed(2) + '%):</strong> Exceeds the recommended 0.5% ceiling for most cell lines. Increase stock concentration to reduce solvent carryover.</div></div>';
+        }
+        if (d.stockSmall) {
+          const detail = d.useInt
+            ? ' <strong>Active 1:' + d.intFactor + ' Intermediate:</strong> Mix ' + fmtVol(d.intStock_L) + ' stock + ' + fmtVol(d.intMedia_L) + ' media = ' + fmtVol(d.intTotal_L) + ' (' + fmtMolar(d.intM) + ').'
+            : ' Pipetting &lt;1 µL directly introduces error. Enable a 1:' + d.intFactor + ' intermediate working stock.';
+          html += '<div class="alert alert-warn"><div class="alert-body"><strong>Low Stock Volume (' + fmtVol(d.directStock_L) + '):</strong>' + detail + '</div>' +
+            '<button id="btn-int" type="button" class="btn btn-primary">' + (d.useInt ? 'Disable Intermediate' : 'Use 1:' + d.intFactor + ' Intermediate Stock') + '</button></div>';
+        }
+
+        $('alerts-area').innerHTML = html;
+        const btnInt = $('btn-int');
+        if (btnInt) btnInt.addEventListener('click', () => { state.useInt = !state.useInt; render(); });
+      }
+
+      function renderRack(d) {
+        const maxV = Math.max(...d.rows.map(r => r.total_L), 1e-12);
+        let html = '';
+        d.rows.forEach((r, idx) => {
+          const pct = Math.max(18, Math.min(92, (r.total_L / maxV) * 84));
+          const op = r.veh ? 1 : Math.max(0.18, 1 - (idx / d.N) * 0.8);
+          const bg = r.veh ? '#94a3b8' : 'rgba(var(--primary-rgb),' + op.toFixed(2) + ')';
+          const act = state.activeTube === r.id ? ' active' : '';
+
+          html += '<div class="tube-slot">' +
+            '<div class="tube-card' + act + '" data-tid="' + r.id + '">' +
+              '<span class="tube-tag' + (r.veh ? ' veh' : '') + '">' + r.short + '</span>' +
+              '<div class="tube-vessel"><div class="tube-liquid" style="height:' + pct + '%; background:' + bg + ';"></div></div>' +
+              '<div class="tube-conc tabular">' + (r.veh ? '0 µM' : fmtMolar(r.wellM)) + '</div>' +
+              '<div class="tube-vol tabular">' + fmtVol(r.total_L, state.tableUnit) + '</div>' +
+            '</div>';
+
+          if (!r.veh && idx < d.N - 1) {
+            html += '<div class="transfer-arrow">' +
+              '<span class="transfer-pill tabular">' + fmtVol(d.transfer_L, state.tableUnit) + '</span>' +
+              '<svg width="32" height="14" viewBox="0 0 36 16" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M2 13 C 10 2, 24 2, 32 11"/><path d="M28 11.5 L33 11.5 L32 6.5"/>' +
+              '</svg></div>';
+          } else if (idx === d.N - 1) {
+            html += '<div style="width:14px;"></div>';
+          }
+          html += '</div>';
+        });
+
+        $('tube-rack').innerHTML = html;
+        $('tube-rack').querySelectorAll('.tube-card').forEach(c => {
+          const id = c.dataset.tid;
+          c.addEventListener('mouseenter', () => highlight(id));
+          c.addEventListener('click', () => highlight(id));
+        });
+      }
+
+      function renderTable(d) {
+        const u = state.tableUnit;
+        let html = '';
+        d.rows.forEach(r => {
+          const act = state.activeTube === r.id ? ' active' : '';
+          const bad = r.rem_L < -1e-12;
+          html += '<tr class="' + act + '" data-rid="' + r.id + '">' +
+            '<td><strong>' + r.label + '</strong></td>' +
+            '<td><div><strong>' + (r.veh ? '0 µM' : fmtMolar(r.wellM)) + '</strong></div><div style="font-size:0.7rem;color:var(--text-faint);">' + (r.veh ? 'Vehicle' : fmtMassConc(r.wellGL)) + '</div></td>' +
+            '<td>' + (r.veh ? '0 µM' : fmtMolar(r.workM)) + (d.mult > 1 && !r.veh ? ' <span style="color:var(--primary);font-size:0.72rem;font-weight:700;">(' + d.mult + '×)</span>' : '') + '</td>' +
+            '<td class="num">' + fmtVol(r.media_L, u) + '</td>' +
+            '<td><span style="color:var(--text-muted);font-size:0.74rem;">' + r.srcLabel + ':</span> <strong style="color:var(--primary);">' + fmtVol(r.src_L, u) + '</strong></td>' +
+            '<td class="num"><strong>' + fmtVol(r.total_L, u) + '</strong></td>' +
+            '<td class="num">' + fmtVol(r.dispense_L, u) + '</td>' +
+            '<td class="num ' + (bad ? 'rem-bad' : 'rem-ok') + '">' + fmtVol(r.rem_L, u) + (bad ? ' (Low!)' : '') + '</td>' +
+          '</tr>';
+        });
+        $('table-body').innerHTML = html;
+        $('table-body').querySelectorAll('tr').forEach(tr => {
+          const id = tr.dataset.rid;
+          tr.addEventListener('mouseenter', () => highlight(id));
+          tr.addEventListener('click', () => highlight(id));
+        });
+      }
+
+      function highlight(id) {
+        state.activeTube = id;
+        $('tube-rack').querySelectorAll('.tube-card').forEach(c => c.classList.toggle('active', c.dataset.tid === id));
+        $('table-body').querySelectorAll('tr').forEach(r => r.classList.toggle('active', r.dataset.rid === id));
+      }
+
+      // =====================================================================
+      // 7. EXPORT (EXCEL TSV, CSV, PRINT)
+      // =====================================================================
+      function exportRows(d) {
+        const u = state.tableUnit;
+        const headers = ['Tube', 'Final Well Conc.', 'Working Conc.', 'Media / Diluent Vol', 'Source', 'Stock / Transfer Vol', 'Total Vol', 'Dispense Vol (Reps)', 'Remaining Vol'];
+        const rows = d.rows.map(r => [
+          r.label,
+          r.veh ? '0 µM' : fmtMolar(r.wellM),
+          r.veh ? '0 µM' : fmtMolar(r.workM),
+          fmtVol(r.media_L, u),
+          r.srcLabel,
+          fmtVol(r.src_L, u),
+          fmtVol(r.total_L, u),
+          fmtVol(r.dispense_L, u),
+          fmtVol(r.rem_L, u)
+        ]);
+        return { headers, rows };
+      }
+
+      function copyExcel() {
+        if (!lastData) return;
+        const { headers, rows } = exportRows(lastData);
+        const tsv = [headers.join('\t'), ...rows.map(r => r.join('\t'))].join('\n');
+        const ta = document.createElement('textarea');
+        ta.value = tsv;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied worksheet! Paste directly into Excel.');
+        } catch (e) {
+          showToast('Copy blocked—use Download CSV instead.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function downloadCSV() {
+        if (!lastData) return;
+        const preset = DRUG_PRESETS.find(p => p.id === state.drugId);
+        const name = preset ? preset.name : 'Custom Drug';
+        const { headers, rows } = exportRows(lastData);
+        const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+        const csv = [
+          ['Drug', name].map(esc).join(','),
+          ['MW (g/mol)', lastData.mw].map(esc).join(','),
+          ['Solvent', state.solvent].map(esc).join(','),
+          ['Stock Molarity', fmtMolar(lastData.stockM)].map(esc).join(','),
+          '',
+          headers.map(esc).join(','),
+          ...rows.map(r => r.map(esc).join(','))
+        ].join('\n');
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_dilutions.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('CSV protocol downloaded.');
+      }
+
+      // =====================================================================
+      // 8. INITIALIZATION & EVENT WIRING
+      // =====================================================================
+      function init() {
+        // Populate dropdowns
+        document.querySelectorAll('.conc-unit-full').forEach(sel => {
+          sel.innerHTML = CONC_OPTIONS_HTML;
+          sel.value = sel.dataset.default || 'mM';
+        });
+        document.querySelectorAll('.vol-unit-full').forEach(sel => {
+          sel.innerHTML = VOL_OPTIONS_HTML;
+          sel.value = sel.dataset.default || 'mL';
+        });
+
+        const drugSel = $('drug-select');
+        DRUG_PRESETS.forEach(p => {
+          const o = document.createElement('option');
+          o.value = p.id;
+          o.textContent = p.name + ' (' + p.mw + ' g/mol)';
+          drugSel.appendChild(o);
+        });
+
+        // Theme presets
+        const pGrid = $('preset-grid');
+        THEME_PRESETS.forEach(p => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'swatch-btn';
+          b.title = p.name;
+          b.dataset.hex = p.hex;
+          b.style.background = p.hex;
+          b.addEventListener('click', () => applyTheme(p.hex, currentMode));
+          pGrid.appendChild(b);
+        });
+        applyTheme(currentColor, currentMode);
+
+        // Theme popover controls
+        $('btn-theme').addEventListener('click', e => {
+          e.stopPropagation();
+          const hidden = $('theme-popover').classList.toggle('hidden');
+          $('btn-theme').setAttribute('aria-expanded', String(!hidden));
+        });
+        document.addEventListener('click', e => {
+          if (!$('theme-popover').contains(e.target) && !$('btn-theme').contains(e.target)) {
+            $('theme-popover').classList.add('hidden');
+            $('btn-theme').setAttribute('aria-expanded', 'false');
+          }
+        });
+        $('custom-color').addEventListener('input', e => applyTheme(e.target.value, currentMode));
+        $('btn-mode').addEventListener('click', () => applyTheme(currentColor, currentMode === 'dark' ? 'light' : 'dark'));
+
+        // Drug preset change
+        drugSel.addEventListener('change', e => {
+          const p = DRUG_PRESETS.find(x => x.id === e.target.value);
+          if (!p) return;
+          state.drugId = p.id;
+          state.mw = p.mw;
+          state.solvent = p.solvent;
+          state.topConc = p.top;
+          state.topConcUnit = p.topUnit;
+          state.useInt = false;
+          $('mw-input').value = p.mw;
+          $('solvent-select').value = p.solvent;
+          $('top-conc').value = p.top;
+          $('top-conc-unit').value = p.topUnit;
+          render();
+        });
+
+        // Bind simple inputs
+        const bind = (id, key, isNum) => {
+          $(id).addEventListener('input', e => {
+            state[key] = isNum ? parseFloat(e.target.value) : e.target.value;
+            render();
+          });
+          $(id).addEventListener('change', e => {
+            state[key] = isNum ? parseFloat(e.target.value) : e.target.value;
+            render();
+          });
+        };
+
+        bind('mw-input', 'mw', true);
+        bind('solvent-select', 'solvent', false);
+        bind('density-input', 'density', true);
+        bind('powder-mass', 'powderMass', true);
+        bind('powder-mass-unit', 'powderMassUnit', false);
+        bind('powder-vol', 'powderVol', true);
+        bind('powder-vol-unit', 'powderVolUnit', false);
+        bind('target-conc', 'targetConc', true);
+        bind('target-conc-unit', 'targetConcUnit', false);
+        bind('target-vol', 'targetVol', true);
+        bind('target-vol-unit', 'targetVolUnit', false);
+        bind('existing-conc', 'existingConc', true);
+        bind('existing-conc-unit', 'existingConcUnit', false);
+        bind('top-conc', 'topConc', true);
+        bind('top-conc-unit', 'topConcUnit', false);
+        bind('steps-slider', 'steps', true);
+        bind('vol-well', 'volWell', true);
+        bind('vol-well-unit', 'volWellUnit', false);
+        bind('replicates', 'reps', true);
+        bind('dead-pct', 'deadPct', true);
+        bind('manual-total', 'manualTotal', true);
+        bind('manual-total-unit', 'manualTotalUnit', false);
+        bind('override-val', 'overrideVal', true);
+        bind('table-unit', 'tableUnit', false);
+
+        // Stock Mode Tabs
+        $('tab-powder').addEventListener('click', () => {
+          state.stockMode = 'powder';
+          $('tab-powder').classList.add('active');
+          $('tab-existing').classList.remove('active');
+          $('panel-powder').classList.remove('hidden');
+          $('panel-existing').classList.add('hidden');
+          render();
+        });
+        $('tab-existing').addEventListener('click', () => {
+          state.stockMode = 'existing';
+          $('tab-existing').classList.add('active');
+          $('tab-powder').classList.remove('active');
+          $('panel-existing').classList.remove('hidden');
+          $('panel-powder').classList.add('hidden');
+          render();
+        });
+
+        // Powder Sub-mode
+        $('sub-mass2conc').addEventListener('click', () => {
+          state.powderSub = 'mass2conc';
+          $('sub-mass2conc').classList.add('active');
+          $('sub-conc2mass').classList.remove('active');
+          $('wrap-mass2conc').classList.remove('hidden');
+          $('wrap-conc2mass').classList.add('hidden');
+          render();
+        });
+        $('sub-conc2mass').addEventListener('click', () => {
+          state.powderSub = 'conc2mass';
+          $('sub-conc2mass').classList.add('active');
+          $('sub-mass2conc').classList.remove('active');
+          $('wrap-conc2mass').classList.remove('hidden');
+          $('wrap-mass2conc').classList.add('hidden');
+          render();
+        });
+
+        // Multiplier buttons
+        document.querySelectorAll('.mult-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.mult = parseInt(btn.dataset.mult, 10);
+            document.querySelectorAll('.mult-btn').forEach(b => b.classList.toggle('active', b === btn));
+            render();
+          });
+        });
+
+        // Dilution factor pills & custom
+        document.querySelectorAll('.df-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.df = parseFloat(btn.dataset.df);
+            $('df-input').value = state.df;
+            document.querySelectorAll('.df-pill').forEach(b => b.classList.toggle('active', b === btn));
+            render();
+          });
+        });
+        $('df-input').addEventListener('input', e => {
+          state.df = parseFloat(e.target.value) || 3;
+          document.querySelectorAll('.df-pill').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.df) === state.df));
+          render();
+        });
+
+        // Volume Mode Toggle
+        $('vmode-auto').addEventListener('click', () => {
+          state.volMode = 'auto';
+          $('vmode-auto').classList.add('active');
+          $('vmode-manual').classList.remove('active');
+          $('manual-vol-panel').classList.add('hidden');
+          $('dead-vol-field').classList.remove('hidden');
+          render();
+        });
+        $('vmode-manual').addEventListener('click', () => {
+          state.volMode = 'manual';
+          $('vmode-manual').classList.add('active');
+          $('vmode-auto').classList.remove('active');
+          $('manual-vol-panel').classList.remove('hidden');
+          $('dead-vol-field').classList.add('hidden');
+          render();
+        });
+
+        // Override transfer checkbox
+        $('override-check').addEventListener('change', e => {
+          state.overrideCheck = e.target.checked;
+          $('override-wrap').classList.toggle('hidden', !state.overrideCheck);
+          $('auto-transfer-hint').classList.toggle('hidden', state.overrideCheck);
+          render();
+        });
+
+        // Actions
+        $('btn-copy').addEventListener('click', copyExcel);
+        $('btn-csv').addEventListener('click', downloadCSV);
+        $('btn-print').addEventListener('click', () => window.print());
+        $('btn-print-top').addEventListener('click', () => window.print());
+        $('btn-reset').addEventListener('click', () => {
+          drugSel.value = 'dox';
+          drugSel.dispatchEvent(new Event('change'));
+          $('powder-mass').value = 5; state.powderMass = 5;
+          $('powder-mass-unit').value = 'mg'; state.powderMassUnit = 'mg';
+          $('powder-vol').value = 1; state.powderVol = 1;
+          $('powder-vol-unit').value = 'mL'; state.powderVolUnit = 'mL';
+          $('df-input').value = 3; state.df = 3;
+          $('steps-slider').value = 10; state.steps = 10;
+          $('vol-well').value = 100; state.volWell = 100;
+          $('vol-well-unit').value = 'µL'; state.volWellUnit = 'µL';
+          $('replicates').value = 3; state.reps = 3;
+          $('dead-pct').value = 15; state.deadPct = 15;
+          $('override-check').checked = false; state.overrideCheck = false;
+          $('override-wrap').classList.add('hidden');
+          $('auto-transfer-hint').classList.remove('hidden');
+          $('vmode-auto').click();
+          $('tab-powder').click();
+          $('sub-mass2conc').click();
+          showToast('Simulator reset to defaults.');
+          render();
+        });
+
+        render();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
